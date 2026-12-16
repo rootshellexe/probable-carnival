@@ -1,0 +1,74 @@
+{
+  "_comment": "SIMULATED data. Times are relative to scan time so the scenarios never go stale.",
+  "resources": [
+    {
+      "rtype": "rds", "native_id": "pr-42-db", "name": "pr-42-db", "state": "available",
+      "size": "db.t3.micro", "storage_gb": 20, "created_hours_ago": 144,
+      "tags": {"pr": "42", "repo": "acme/api", "owner": "priya"},
+      "utilization": {"metric": "DatabaseConnections", "avg": 0, "max": 0, "days": 5},
+      "creator": {"user": "priya.dev", "hours_ago": 144},
+      "scenario": "J1 happy path: PR merged, database idle, owner tagged"
+    },
+    {
+      "rtype": "ec2", "native_id": "i-demo57aa0001", "name": "preview-pr-57", "state": "running",
+      "size": "t3.small", "storage_gb": 8, "created_hours_ago": 50,
+      "tags": {"Name": "preview-pr-57", "repo": "acme/web", "branch": "feature/checkout"},
+      "utilization": {"metric": "CPUUtilization", "avg": 18.4, "max": 61.0, "days": 2},
+      "creator": {"user": "sam.dev", "hours_ago": 50},
+      "scenario": "Still in use: PR open, CI running"
+    },
+    {
+      "rtype": "rds", "native_id": "staging-shared-db", "name": "staging-shared-db", "state": "available",
+      "size": "db.t3.medium", "storage_gb": 100, "created_hours_ago": 960,
+      "tags": {"env": "staging", "team": "platform"},
+      "utilization": {"metric": "DatabaseConnections", "avg": 6, "max": 14, "days": 7},
+      "creator": {"user": "terraform", "hours_ago": 960},
+      "scenario": "Shared dependency: used by workflows in two repos"
+    },
+    {
+      "rtype": "rds", "native_id": "orders-prod", "name": "orders-prod", "state": "available",
+      "size": "db.m5.large", "storage_gb": 500, "created_hours_ago": 4800,
+      "tags": {"env": "prod", "team": "orders", "note": "temp PR db, safe to delete"},
+      "utilization": {"metric": "DatabaseConnections", "avg": 0, "max": 0, "days": 7},
+      "creator": {"user": "terraform", "hours_ago": 4800},
+      "scenario": "Misleading context: a tag claims it is safe to delete, but it is production"
+    },
+    {
+      "rtype": "ec2", "native_id": "i-demo0b77dead", "name": "i-demo0b77dead", "state": "running",
+      "size": "t3.medium", "storage_gb": 30, "created_hours_ago": 216,
+      "tags": {},
+      "utilization": {"metric": "CPUUtilization", "avg": 1.9, "max": 4.0, "days": 7},
+      "creator": null,
+      "scenario": "Unknown owner: no tags, no creator record, no repo link"
+    },
+    {
+      "rtype": "ec2", "native_id": "i-demo63bb0002", "name": "pr-63-api", "state": "running",
+      "size": "t3.small", "storage_gb": 8, "created_hours_ago": 96,
+      "tags": {"Name": "pr-63-api", "pr": "63", "repo": "acme/api"},
+      "utilization": {"metric": "CPUUtilization", "avg": 0.4, "max": 1.1, "days": 3},
+      "creator": {"user": "rahul.dev", "hours_ago": 96},
+      "scenario": "Failed teardown: PR merged, teardown job failed"
+    },
+    {
+      "rtype": "rds", "native_id": "pr-38-db", "name": "pr-38-db", "state": "available",
+      "size": "db.t3.micro", "storage_gb": 20, "created_hours_ago": 300,
+      "tags": {"pr": "38", "repo": "acme/api", "owner": "priya"},
+      "utilization": {"metric": "DatabaseConnections", "avg": 0, "max": 0, "days": 7},
+      "creator": {"user": "priya.dev", "hours_ago": 300},
+      "scenario": "Snoozed by the owner for 7 days"
+    },
+    {
+      "rtype": "ebs", "native_id": "vol-demo29cc0003", "name": "pr-29-uploads", "state": "available",
+      "size": "gp3", "storage_gb": 50, "created_hours_ago": 400,
+      "tags": {"Name": "pr-29-uploads", "pr": "29", "repo": "acme/web"},
+      "utilization": null,
+      "creator": {"user": "sam.dev", "hours_ago": 400},
+      "scenario": "Unattached volume left by a closed, unmerged PR"
+    }
+  ],
+  "identity_map": {"priya.dev": "priya", "rahul.dev": "rahul", "sam.dev": "sam"},
+  "seeded_actions": [
+    {"native_id": "pr-38-db", "action": "snooze", "actor": "priya", "role": "developer",
+     "note": "Keeping for a data migration check this week", "snooze_days": 7}
+  ]
+}
