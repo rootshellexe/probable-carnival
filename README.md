@@ -14,7 +14,7 @@ pip install -r requirements.txt
 python server.py
 ```
 
-The server will start on `http://localhost:8080`.
+The server will start on `http://localhost:8080` (or the port specified by the `PORT` environment variable).
 
 ## Endpoints
 
@@ -26,6 +26,8 @@ The server will start on `http://localhost:8080`.
 cd app
 python -m pytest test_server.py -v
 ```
+
+Tests use a dynamic port (no fixed port) and run the server in a daemon thread for fast, reliable execution.
 
 ## CloudReaper Integration
 

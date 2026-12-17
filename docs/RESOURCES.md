@@ -16,7 +16,7 @@ This document lists manually created or long-lived AWS resources that are not ma
 | **Repo** | `rootshellexe/probable-carnival` |
 | **Purpose** | Hackathon/demo instance created manually |
 
-### Required Tags (to be applied manually)
+### Required Tags (applied by hand in the AWS console)
 
 ```json
 {
@@ -36,5 +36,5 @@ If this instance serves a specific PR, also add:
 ### Notes
 
 - This instance was created manually before the CloudReaper agent guide was established.
-- Per section 8 of the guide, manually created resources should have the full tag set applied by hand and be listed in this document.
+- Per section 8 of the guide, manually created resources should have the full tag set applied by hand in the console and be listed in this document.
 - If this instance is no longer needed, it should be terminated manually and removed from this list.
