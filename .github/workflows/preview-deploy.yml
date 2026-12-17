@@ -1,0 +1,84 @@
+name: preview-deploy
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  deployments: write
+  pull-requests: read
+
+concurrency:
+  group: preview-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-south-1
+  APP: carnival
+  PR: ${{ github.event.pull_request.number }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Launch or reuse preview instance
+        id: launch
+        env:
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.head_ref }}
+          OWNER: ${{ github.event.pull_request.user.login }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          NAME="${APP}-pr-${PR}-api"
+          EXISTING=$(aws ec2 describe-instances \
+            --filters "Name=tag:repo,Values=${REPO}" "Name=tag:pr,Values=${PR}" \
+                      "Name=instance-state-name,Values=pending,running,stopped" \
+            --query 'Reservations[].Instances[].InstanceId' --output text)
+          if [ -n "$EXISTING" ]; then
+            ID="$EXISTING"
+            echo "Reusing $ID"
+          else
+            TAGS="{Key=Name,Value=${NAME}},{Key=repo,Value=${REPO}},{Key=pr,Value=${PR}},{Key=branch,Value=${BRANCH}},{Key=owner,Value=${OWNER}},{Key=env,Value=preview},{Key=created-by-run,Value=${RUN_ID}},{Key=managed-by,Value=github-actions}"
+            ID=$(aws ec2 run-instances \
+              --image-id resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64 \
+              --instance-type t3.micro \
+              --block-device-mappings 'DeviceName=/dev/xvda,Ebs={DeleteOnTermination=true}' \
+              --tag-specifications "ResourceType=instance,Tags=[${TAGS}]" "ResourceType=volume,Tags=[${TAGS}]" \
+              --query 'Instances[0].InstanceId' --output text)
+            echo "Launched $ID"
+          fi
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+
+      # ... build and ship the app to the instance here (SSM, user-data, etc.) ...
+
+      - name: Record GitHub Deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DEP_ID=$(gh api repos/${{ github.repository }}/deployments --method POST --input - --jq .id <<EOF
+          {
+            "ref": "${{ github.event.pull_request.head.sha }}",
+            "environment": "preview-pr-${PR}",
+            "auto_merge": false,
+            "required_contexts": [],
+            "transient_environment": true,
+            "payload": {
+              "resource": "${{ steps.launch.outputs.name }}",
+              "instance_id": "${{ steps.launch.outputs.id }}",
+              "region": "${AWS_REGION}",
+              "pr": ${PR}
+            }
+          }
+          EOF
+          )
+          gh api repos/${{ github.repository }}/deployments/$DEP_ID/statuses --method POST \
+            -f state=success -f description="preview for PR #${PR}"
