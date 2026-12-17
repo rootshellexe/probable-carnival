@@ -20,8 +20,8 @@ resource a score of 1.0.
 1. **Every AWS resource you create must carry the required tags in section 3**, set **at creation time**
    (in the same API call or Terraform resource), never added later by hand.
 2. **Every resource name must follow section 4.**
-3. **Every per-PR resource must be created by CI for that PR and destroyed by CI when the PR closes**
-   (section 6). No manually launched preview resources.
+3. **Every per-PR resource must be created by CI for that PR and removed by the `preview-teardown` workflow,
+   which a human runs manually** (section 6). No manually launched preview resources.
 4. **Every deployment must be recorded as a GitHub Deployment** with `payload.resource` set (section 6).
 5. **Region:** `ap-south-1` only. Other regions are blocked for this account.
 6. **Never commit credentials.** AWS keys come from GitHub Actions secrets (or OIDC). No `.env` with real values.
@@ -39,6 +39,9 @@ resource a score of 1.0.
 11. **Previews are opt-in.** A PR creates AWS resources **only** when it has the `preview` label
     (`preview-deploy.yml` checks it). Do not add the label, and do not create cloud resources, unless the task
     explicitly asks for a live preview. Ordinary PRs must not create anything in the cloud.
+12. **Teardown is manual.** Closing or merging a PR does not remove its preview resources. CloudReaper
+    detects the leftovers and notifies the owner; a human then runs `preview-teardown` (workflow_dispatch,
+    input `pr`). Do not add automatic teardown triggers.
 
 ## 3. Tag schema
 
@@ -104,7 +107,7 @@ Shared:               <app>-shared-<role>           carnival-shared-cache
 │   └── workflows/
 │       ├── ci.yml                    # tests on every PR
 │       ├── preview-deploy.yml        # only for PRs labelled "preview"
-│       └── preview-teardown.yml      # on PR closed (merged or not)
+│       └── preview-teardown.yml      # manual only (workflow_dispatch), never on PR close
 └── docs/
     └── RESOURCES.md                  # human list of long-lived resources and their owners
 ```
@@ -210,9 +213,13 @@ jobs:
 
 ```yaml
 name: preview-teardown
+# Manual only: closing or merging a PR does not remove its resources.
 on:
-  pull_request:
-    types: [closed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "PR number whose preview resources should be removed"
+        required: true
 
 permissions:
   contents: read
@@ -220,7 +227,7 @@ permissions:
 
 env:
   AWS_REGION: ap-south-1
-  PR: ${{ github.event.pull_request.number }}
+  PR: ${{ inputs.pr }}
 
 jobs:
   teardown:

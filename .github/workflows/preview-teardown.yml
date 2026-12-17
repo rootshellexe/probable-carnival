@@ -1,7 +1,13 @@
 name: preview-teardown
+# Manual only. Closing or merging a PR does NOT remove its preview resources:
+# leftovers stay so CloudReaper can detect them and notify the owner, who then
+# runs this workflow (Actions -> preview-teardown -> Run workflow -> PR number).
 on:
-  pull_request:
-    types: [closed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "PR number whose preview resources should be removed"
+        required: true
 
 permissions:
   contents: read
@@ -9,7 +15,7 @@ permissions:
 
 env:
   AWS_REGION: ap-south-1
-  PR: ${{ github.event.pull_request.number }}
+  PR: ${{ inputs.pr }}
 
 jobs:
   teardown:
