@@ -34,7 +34,7 @@ Tests use a dynamic port (no fixed port) and run the server in a daemon thread f
 This repository follows the [CloudReaper Agent Guide](AGENTS.md) for infrastructure tagging and naming conventions. Preview environments are automatically created and destroyed via GitHub Actions workflows:
 
 - **preview-deploy.yml** - Creates a `t3.micro` EC2 instance tagged with `repo`, `pr`, `branch`, `owner`, `env=preview` when a PR is opened/synchronized/reopened
-- **preview-teardown.yml** - Terminates the instance and marks deployments inactive when a PR is closed
+- **preview-teardown.yml** - Manual only (Actions → Run workflow, enter PR number): terminates the instance and marks deployments inactive. Closing/merging a PR leaves resources running so CloudReaper can detect them
 
 All AWS resources use region `ap-south-1` and instance type `t3.micro`.
 
