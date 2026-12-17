@@ -36,6 +36,10 @@ resource a score of 1.0.
 
 ---
 
+11. **Previews are opt-in.** A PR creates AWS resources **only** when it has the `preview` label
+    (`preview-deploy.yml` checks it). Do not add the label, and do not create cloud resources, unless the task
+    explicitly asks for a live preview. Ordinary PRs must not create anything in the cloud.
+
 ## 3. Tag schema
 
 Tag keys are **lowercase and case-sensitive** (except `Name`, which AWS capitalises). Use exactly these keys.
@@ -99,7 +103,7 @@ Shared:               <app>-shared-<role>           carnival-shared-cache
 │   ├── CODEOWNERS                    # fallback owner(s)
 │   └── workflows/
 │       ├── ci.yml                    # tests on every PR
-│       ├── preview-deploy.yml        # on PR opened / synchronize / reopened
+│       ├── preview-deploy.yml        # only for PRs labelled "preview"
 │       └── preview-teardown.yml      # on PR closed (merged or not)
 └── docs/
     └── RESOURCES.md                  # human list of long-lived resources and their owners
