@@ -1,0 +1,43 @@
+name: preview-teardown
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: read
+  deployments: write
+
+env:
+  AWS_REGION: ap-south-1
+  PR: ${{ github.event.pull_request.number }}
+
+jobs:
+  teardown:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Terminate everything tagged for this PR
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          IDS=$(aws ec2 describe-instances \
+            --filters "Name=tag:repo,Values=${REPO}" "Name=tag:pr,Values=${PR}" \
+                      "Name=instance-state-name,Values=pending,running,stopped" \
+            --query 'Reservations[].Instances[].InstanceId' --output text)
+          if [ -n "$IDS" ]; then
+            aws ec2 terminate-instances --instance-ids $IDS
+            aws ec2 wait instance-terminated --instance-ids $IDS
+          fi
+
+      - name: Mark deployments inactive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in $(gh api "repos/${{ github.repository }}/deployments?environment=preview-pr-${PR}" --jq '.[].id'); do
+            gh api repos/${{ github.repository }}/deployments/$id/statuses --method POST -f state=inactive
+          done
