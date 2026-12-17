@@ -13,7 +13,7 @@ set -euo pipefail
 #   OWNER - PR author GitHub login
 #   RUN_ID - GitHub Actions run ID
 #   AWS_REGION - AWS region (ap-south-1)
-#   GITHUB_SHA - PR head commit SHA (for cloning the correct revision)
+#   HEAD_SHA - PR head commit SHA (for cloning the correct revision)
 
 : "${APP:?APP not set}"
 : "${PR:?PR not set}"
@@ -22,7 +22,7 @@ set -euo pipefail
 : "${OWNER:?OWNER not set}"
 : "${RUN_ID:?RUN_ID not set}"
 : "${AWS_REGION:?AWS_REGION not set}"
-: "${GITHUB_SHA:?GITHUB_SHA not set}"
+: "${HEAD_SHA:?HEAD_SHA not set}"
 
 NAME="${APP}-pr-${PR}-api"
 
@@ -36,7 +36,7 @@ EXISTING=$(aws ec2 describe-instances \
   --output text)
 
 if [ -n "$EXISTING" ]; then
-  ID="$EXISTING"
+  ID=$(echo "$EXISTING" | awk '{print $1}')
   echo "Reusing existing instance: $ID"
 else
   echo "Launching new instance: $NAME"
@@ -59,7 +59,7 @@ REPO_URL="https://github.com/${REPO}.git"
 CLONE_DIR="/opt/carnival"
 git clone "${REPO_URL}" "${CLONE_DIR}"
 cd "${CLONE_DIR}"
-git checkout "${GITHUB_SHA}"
+git checkout "${HEAD_SHA}"
 
 # Create systemd service for the app
 cat > /etc/systemd/system/carnival.service <<'SVC'
@@ -86,10 +86,8 @@ EOF
 
   # Substitute variables in user-data
   USER_DATA="${USER_DATA//\$\{REPO\}/${REPO}}"
-  USER_DATA="${USER_DATA//\$\{GITHUB_SHA\}/${GITHUB_SHA}}"
+  USER_DATA="${USER_DATA//\$\{HEAD_SHA\}/${HEAD_SHA}}"
   
-  # Base64 encode user-data for AWS
-  USER_DATA_B64=$(echo "${USER_DATA}" | base64 -w0)
   
   ID=$(aws ec2 run-instances \
     --region "${AWS_REGION}" \
@@ -97,7 +95,7 @@ EOF
     --instance-type t3.micro \
     --block-device-mappings 'DeviceName=/dev/xvda,Ebs={DeleteOnTermination=true}' \
     --tag-specifications "${TAG_SPEC}" "ResourceType=volume,Tags=[{Key=Name,Value=${NAME}},{Key=repo,Value=${REPO}},{Key=pr,Value=${PR}},{Key=branch,Value=${BRANCH}},{Key=owner,Value=${OWNER}},{Key=env,Value=preview},{Key=created-by-run,Value=${RUN_ID}},{Key=managed-by,Value=github-actions}]" \
-    --user-data "${USER_DATA_B64}" \
+    --user-data "${USER_DATA}" \
     --query 'Instances[0].InstanceId' \
     --output text)
   echo "Launched instance: $ID"
